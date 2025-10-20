@@ -121,37 +121,6 @@ def normalize(vals: List[Optional[float]]) -> List[Optional[float]]:
     return out
 
 
-# Normalize known times/energies to [0,1]
-#If no valid values exist, return 0.5 for known clients, None for unknown.
-# def normalize(vals: List[Optional[float]]) -> List[Optional[float]]:
-#     """Normalize known values to [0,1]; unknowns (None/NaN/inf) stay None.
-#     If no valid known values exist (all unknown), return None for all.
-#     If all known values are (almost) equal, return 0.5 for known, None for unknown.
-#     """
-#     # keep only finite knowns
-#     known = [v for v in vals if (v is not None and math.isfinite(v))]
-#     if not known:
-#         # no known values at all -> all None
-#         return [None for _ in vals]
-
-#     vmin, vmax = min(known), max(known)
-#     if abs(vmax - vmin) <= 1e-12:
-#         # degenerate range -> 0.5 for known, None for unknown
-#         return [0.5 if (v is not None and math.isfinite(v)) else None for v in vals]
-
-#     scale = 1.0 / (vmax - vmin)
-#     out: List[Optional[float]] = []
-#     for v in vals:
-#         if v is None or not math.isfinite(v):
-#             out.append(None)
-#         else:
-#             x = (v - vmin) * scale
-#             # optional clamp
-#             if x < 0.0: x = 0.0
-#             elif x > 1.0: x = 1.0
-#             out.append(x)
-#     return out
-
 #Return True if ΔMSDC spread (max-min) is too small; skip Δ this round.
 def delta_too_small(
     deltas: List[Optional[float]],

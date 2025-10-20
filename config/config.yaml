@@ -1,0 +1,114 @@
+# =========================
+# Federated Simulation Config
+# =========================
+
+server:
+  address: "118.138.237.201:8080"   # Flower server_address string, e.g. "host:port"
+
+sim:
+  rounds: 100                  # total training rounds
+  clients_number: 30           # client numbers
+  seed: 42                     # RNG seed for reproducibility
+
+  # Additional model parameters
+  k: 10                        # number of clusters (e.g., for KMeans)
+  dim: 784                     # feature dimension (e.g., MNIST 28x28)
+
+sampling:
+  fraction_fit: 0.4           # fraction of available clients to sample per round
+  min_fit_clients: 5          # minimum number of clients to train per round
+  min_available_clients: 30    # minimum number of available clients required to start a round
+
+dataset:
+  root: "/data/MNIST/dirichlet/alpha0.5_clients30_seed1"   # per-client datasets
+  # The actual per-client NPZ path is provided by the start script (--partition_npz).
+  # This 'root' is informational and may be used as a fallback/default.
+  
+selection:
+  mode: adaptive              # one of [full, random, adaptive]
+
+  # Weights for the adaptive selection.
+  adaptive_weight1: 0.5
+  adaptive_weight2: 0.5
+  adaptive_score_method: nmi    # one of [sse, nmi,....]
+  adaptive_fairness: 0   # round reserved or slots of each round reserved for FAIRNESS
+
+  # Scheduling / robustness
+  startup_wait_s: 120          # initial wait before first round
+  per_round_wait_s: 20         # wait per round for late clients
+
+  # Power constraints
+  battery_threshold_pct: 0.05     # clients below this SoC must be plugged to be eligible
+  default_plugged: false        # if a client entry does not specify "plugged", assume false
+
+# -------------------------
+# Communication model (per region)
+# Keep it simple: RTT mean + jitter, plus a single packet size per round.
+# T_comm ≈ RTT_mean ± jitter  (+ optional term if you decide to use packet size)
+# -------------------------
+regions:
+  R1:
+    rtt_mean_ms: 20            # average one-round-trip latency in milliseconds
+    rtt_jitter_ms: 10          # uniform jitter range; actual RTT ~ Uniform[mean-jitter, mean+jitter]
+    packet_size_kb: 5000       # per-round payload size (e.g., 5 MB)
+    uplink_kBps: 20000         # kB per second
+  R2:
+    rtt_mean_ms: 50
+    rtt_jitter_ms: 10
+    packet_size_kb: 5000
+    uplink_kBps: 10000
+# -------------------------
+# Device types (T1/T2/T3)
+# Train time is specified as *time per 1,000 samples* (mean ± jitter).
+# Per-round train time scales linearly with local sample count n_i and local iterations L:
+#   T_train_sec = L * (n_i / 1000) * Uniform(mean - jitter, mean + jitter) / 1000
+# -------------------------
+device_types:
+  T1:                          # low-end device
+    battery_energy: 10000              # Joules
+    time_per_1k_samples_ms_mean: 40000     # average ms per 1,000 samples
+    time_per_1k_samples_ms_jitter: 1000    # symmetric jitter (uniform ±)
+  T2:                          # mid-tier device
+    battery_energy: 30000          # Joules
+    time_per_1k_samples_ms_mean: 20000
+    time_per_1k_samples_ms_jitter: 1000
+  T3:                          # mid-tier device with higher energy
+    battery_energy: 50000          # Joules
+    time_per_1k_samples_ms_mean: 20000
+    time_per_1k_samples_ms_jitter: 1000
+
+# -------------------------
+# Local workload
+# -------------------------
+workload:
+  local_iterations: 1          # L in the train-time scaling formula
+
+# -------------------------
+# Energy model
+# Energy per round for client i: E_i = k_comp * T_train + k_comm * T_comm
+# -------------------------
+energy_model:
+  T1:
+    k_comp_J_per_s: 1.0
+    k_comm_J_per_s: 0.8
+  T2:
+    k_comp_J_per_s: 2.0
+    k_comm_J_per_s: 0.6
+  T3:
+    k_comp_J_per_s: 2.5
+    k_comm_J_per_s: 0.6
+
+
+#energy_model:
+#  k_comp_J_per_s: 3.0          # Joules per second of training
+#  k_comm_J_per_s: 1.0          # Joules per second of communication
+
+# Battery SoC update uses battery capacity (mAh) -> Joules via voltage.
+  #battery_voltage_V: 3.7       # nominal Li-ion voltage (for mAh -> J conversion)
+  #charge_pct_of_capacity: 0.02 # if plugged, charge this fraction of capacity each round (e.g., +2%)
+
+# -------------------------
+# Logging / output
+# -------------------------
+logging:
+  runs_dir: "/home/ubuntu/output"   # directory to save experiment results
